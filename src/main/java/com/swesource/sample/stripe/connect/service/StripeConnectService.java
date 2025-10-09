@@ -22,6 +22,11 @@ public class StripeConnectService {
         return stripeSecretKey;
     }
 
+    /**
+     * Find a (top-level) Customer, with a given email, of the platform
+     * @param email
+     * @return
+     */
     public Customer findCustomerByEmail(String email) {
         Stripe.apiKey = stripeSecretKey;
         Customer customer;
@@ -40,6 +45,37 @@ public class StripeConnectService {
         return customer;
     }
 
+    /**
+     * Find a Customer, with a given email, of a Connected Account
+     * @param email
+     * @param accountId
+     * @return
+     */
+    public Customer findCustomerOfConnectedAccountByEmail(String email, String accountId) {
+        Stripe.apiKey = stripeSecretKey;
+        Customer customer;
+        RequestOptions requestOptions = RequestOptions.builder()
+                .setStripeAccount(accountId).build();
+        CustomerSearchParams params = CustomerSearchParams.builder().
+                setQuery("email:'" + email + "'").build();
+        try {
+            CustomerSearchResult result = Customer.search(params, requestOptions);
+            customer = !result.getData().isEmpty() ? result.getData().getFirst() : null;
+
+            if (customer!=null) IO.println("Stripe customer: " + customer.getEmail());
+            else IO.println("Stripe customer: null");
+
+        } catch (StripeException e) {
+            throw new RuntimeException(e);
+        }
+        return customer;
+    }
+
+    /**
+     * Find a Connected Account with a given ID
+     * @param accountId ID of Connected Account
+     * @return The Account with the given ID, or null if the given ID has no corresponding Account found
+     */
     public Account findAccount(String accountId) {
         Stripe.apiKey = stripeSecretKey;
         Account account;
@@ -51,11 +87,24 @@ public class StripeConnectService {
         return account;
     }
 
+    /**
+     * Create a PaymentIntent
+     * @param amount
+     * @param currency
+     * @param connectedAccountId
+     * @return
+     */
     public PaymentIntent createPaymentIntent(Long amount, String currency, String connectedAccountId) {
         Stripe.apiKey = stripeSecretKey;
         PaymentIntent paymentIntent;
         PaymentIntentCreateParams params = PaymentIntentCreateParams.builder()
-                .setAmount(amount).setCurrency(currency).build();
+
+                .setAmount(amount)
+                .setCurrency(currency)
+                .setAutomaticPaymentMethods(
+                        PaymentIntentCreateParams.AutomaticPaymentMethods.builder().setEnabled(true).build()
+                )
+                .build();
         RequestOptions requestOptions = RequestOptions.builder().setStripeAccount(connectedAccountId).build();
         try {
             paymentIntent = PaymentIntent.create(params, requestOptions);
